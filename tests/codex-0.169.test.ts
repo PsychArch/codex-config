@@ -35,7 +35,7 @@ describe("Codex 0.169.0 compatibility", () => {
     "preserves gateway export and new settings idempotently with delivery %#", async (delivery) => {
       const target = join(await mkdtemp(join(tmpdir(), "codex-169-")), "config.toml");
       const settings = { model: "gpt-6.1-terra", ...exportedGateway(delivery ? { delivery } : {}),
-        ...elastic(), tools: { client_search_provider: "search_mcp" },
+        ...elastic(),
         tui: { notification_method: "osc777", sidebar_width_percent: 33, collapse_turn_details: true,
           default_hosts: { "/project": { "local-user": "local" } },
           keymap: { global: { close_sidebar_tab: "ctrl+w", focus_main_composer: "ctrl+g m" } } },

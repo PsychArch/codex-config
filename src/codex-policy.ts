@@ -283,6 +283,15 @@ function appendRuntimeCompatibilityIssues(issues: ConfigIssue[], parsed: unknown
     scopes.push(...Object.keys(profiles).map((name) => ["profiles", name]));
   }
   for (const scope of scopes) {
+    const daemonUpdatesPath = [...scope, "features", "daemon_updates"];
+    if (typeof getPath(parsed, daemonUpdatesPath) === "boolean") {
+      issues.push({
+        severity: "warning",
+        code: "managed_daemon_updates",
+        path: daemonUpdatesPath.map(formatPathSegment).join("."),
+        message: "Codex only applies this setting from local managed requirements or MDM policy.",
+      });
+    }
     for (const key of RETIRED_TUI_KEYS) {
       const path = [...scope, "tui", key];
       if (hasPath(parsed, path)) {
@@ -538,6 +547,7 @@ function addNumericFormats(ajv: Ajv): void {
 function runtimeSemanticIssues(parsed: unknown): ConfigIssue[] {
   return [
     ...tomlIntegerRangeIssues(parsed),
+    ...hookFailurePolicyIssues(parsed),
     ...mcpServerIssues(parsed),
     ...enterpriseIdpIssues(parsed),
     ...tuiPresetIssues(parsed),
@@ -549,6 +559,39 @@ function runtimeSemanticIssues(parsed: unknown): ConfigIssue[] {
     ...rolloutBudgetIssues(parsed),
     ...providerSelectionIssues(parsed),
   ];
+}
+
+function hookFailurePolicyIssues(parsed: unknown): ConfigIssue[] {
+  const hooks = getPath(parsed, ["hooks"]);
+  if (!isRecord(hooks)) {
+    return [];
+  }
+
+  const issues: ConfigIssue[] = [];
+  const nonBlockingEvents = ["SessionEnd", "PreModelRequest", "PostModelRequest"];
+  for (const [event, groups] of Object.entries(hooks)) {
+    if (!Array.isArray(groups)) {
+      continue;
+    }
+    for (const [groupIndex, group] of groups.entries()) {
+      const handlers = getPath(group, ["hooks"]);
+      if (!Array.isArray(handlers)) {
+        continue;
+      }
+      for (const [handlerIndex, handler] of handlers.entries()) {
+        if (!isRecord(handler) || handler.onFailure !== "block" ||
+          (handler.type !== "command" && handler.type !== "mcp_tool")) {
+          continue;
+        }
+        if (nonBlockingEvents.includes(event) || (handler.type === "command" && handler.async === true)) {
+          const path = `hooks.${formatPathSegment(event)}.${groupIndex}.hooks.${handlerIndex}.onFailure`;
+          issues.push(runtimeIssue("hook_blocking_failure_unsupported", path,
+            "Codex skips this hook because onFailure = \"block\" requires a synchronous hook that supports blocking."));
+        }
+      }
+    }
+  }
+  return issues;
 }
 
 function rolloutBudgetIssues(parsed: unknown): ConfigIssue[] {

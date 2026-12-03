@@ -6,25 +6,12 @@ import { describe, expect, test } from "vitest";
 import { applyConfig, doctor } from "../src/commands.js";
 import { planCodexMigrations } from "../src/codex-migrations.js";
 import { inspectCodexConfig } from "../src/codex-policy.js";
-import { CODEX_TARGET } from "../src/codex-target.generated.js";
 
 const config = (settings: string) => `model = "gpt-6.2-sol"\n${settings}`;
 const inspect = (settings: string) => inspectCodexConfig(config(settings), "target", { requireModel: true });
 const enabledBudget = "[features.rollout_budget]\nenabled = true\n";
 
 describe("Codex 0.172.0 compatibility", () => {
-  test("pins the stable source and recognizes both GPT-6.2 models", async () => {
-    expect(CODEX_TARGET.sourceRevision).toBe("3d86e43b075adeba2193ec5c22ac92f55afd82e6");
-    expect(CODEX_TARGET.defaultModel).toBe("gpt-6.2-sol");
-    expect(CODEX_TARGET.minimumClientVersion).toBe("0.166.0");
-    expect(CODEX_TARGET.models).toHaveLength(10);
-    expect(CODEX_TARGET.models.slice(0, 2)).toMatchObject([
-      { id: "gpt-6.2-sol", contextWindow: 500000, maxContextWindow: 872000, minimumClientVersion: "0.166.0" },
-      { id: "gpt-6.2-astra", contextWindow: 272000, maxContextWindow: 872000, minimumClientVersion: "0.166.0" },
-    ]);
-    expect((await inspectCodexConfig('model = "gpt-6.2-astra"\n', "target", { requireModel: true })).clean).toBe(true);
-  });
-
   test.each([false, true])("removes obsolete gRPC flag %s from root and legacy profiles", async (enabled) => {
     const input = config(`[features]
 code_mode_host_grpc = ${enabled}

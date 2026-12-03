@@ -402,6 +402,7 @@ function migrateWebSearch(
   const modePaths = [...directModePaths, ...featureModePaths];
   const legacyPaths = [
     ...modePaths,
+    scoped("tools", "client_search_provider"),
     ...(typeof toolsWebSearch === "boolean" ? [scoped("tools", "web_search")] : []),
   ];
   if (
